@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SplitWallet - กระเป๋าเงินกองกลางอัจฉริยะ</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS v2 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Google Fonts: Prompt for crisp Thai typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            300: '#6ee7b7',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            950: '#022c22',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+        @keyframes scanLine {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(400%); }
+        }
+        .animate-scan {
+            animation: scanLine 1.1s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex justify-center md:py-6 md:px-4">
+
+    <!-- Main Mobile-First App Container -->
+    <div id="appShell" class="w-full max-w-md bg-slate-50 min-h-screen md:min-h-[840px] md:max-h-[920px] md:rounded-[2rem] md:shadow-2xl md:border md:border-slate-200/80 flex flex-col relative overflow-hidden">
+
+        <!-- Sticky Top Header -->
+        <header class="bg-white/95 backdrop-blur-md border-b border-slate-100 px-4 pt-3.5 pb-3 sticky top-0 z-30">
+            <div class="flex items-center justify-between gap-2">
+                <!-- Brand Identity -->
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-slate-900 text-base tracking-tight">SplitWallet</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">SMART</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 truncate">กระเป๋าเงินกองกลางอัจฉริยะ</p>
+                    </div>
+                </div>
+
+                <!-- Header Actions -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="manualSyncFromSupabase()" title="ซิงค์ข้อมูลจาก Supabase" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-600 flex items-center justify-center transition active:scale-95">
+                        <svg id="syncIconSvg" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                        </svg>
+                    </button>
+                    <button onclick="openModal('resetConfirmModal')" title="รีเซ็ตข้อมูลตัวอย่าง" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-amber-50 hover:text-amber-600 text-slate-600 flex items-center justify-center transition active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+                        </svg>
+                    </button>
+                    <button onclick="openModal('createWalletModal')" class="px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1 shadow-sm transition active:scale-95">
+                        <span>+</span>
+                        <span>สร้างกระเป๋า</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Cloud Sync Status Badge -->
+            <div class="mt-2.5 flex items-center justify-between">
+                <div id="cloudStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80 transition-colors">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span>กำลังซิงค์...</span>
+                </div>
+                <span class="text-[10px] text-slate-400">Realtime Cloud DB</span>
+            </div>
+
+            <!-- Horizontal Scrollable Wallet Switcher -->
+            <div id="walletSwitcher" class="flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- Rendered dynamically -->
+            </div>
+        </header>
+
+        <!-- Scrollable Main Content Area -->
+        <main id="mainContent" class="flex-1 overflow-y-auto px-4 pt-4 pb-24 space-y-5">
+            <!-- Active View Rendered Dynamically -->
+        </main>
+
+        <!-- Fixed Bottom Navigation Bar (4 Tabs) -->
+        <nav class="bg-white/95 backdrop-blur-md border-t border-slate-100 px-3 py-2 absolute bottom-0 inset-x-0 z-30">
+            <div class="grid grid-cols-4 gap-1" id="bottomNav">
+                <!-- Rendered dynamically -->
+            </div>
+        </nav>
+
+        <!-- Toast Notification -->
+        <div id="toast" class="fixed md:absolute top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-medium text-white shadow-lg transition-all duration-300 opacity-0 pointer-events-none max-w-[90%] text-center">
+        </div>
+
+        <!-- ==================== MODALS ==================== -->
+
+        <!-- 1. Create New Wallet Modal -->
+        <div id="createWalletModal" class="fixed inset-0 md:absolute z-50 bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[390px] rounded-3xl p-5 shadow-2xl animate-fade-in max-h-[85vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-base font-bold text-slate-900">สร้างกระเป๋ากองกลางใหม่</h3>
+                    <button onclick="closeModal('createWalletModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-sm">✕</button>
+                </div>
+                <form onsubmit="handleCreateWallet(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อทริป / กิจกรรม</label>
+                        <input type="text" id="newWalletName" required placeholder="เช่น ทริปภูเก็ต, ค่าหอเดือนนี้" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm">
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-medium text-slate-600">สมาชิก &amp; เงินตั้งต้น (บาท)</label>
+                            <button type="button" onclick="addMemberInputRow('', 1000)" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">+ เพิ่มสมาชิก</button>
+                        </div>
+                        <div id="newWalletMembersList" class="space-y-2">
+                            <!-- Dynamic member inputs with individual deposit -->
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-md shadow-emerald-500/20 transition">สร้างกระเป๋าและบันทึกขึ้น Cloud</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. Rename Wallet Modal -->
+        <div id="editWalletNameModal" class="fixed inset-0 md:absolute z-50 bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl animate-fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-base font-bold text-slate-900">แก้ไขชื่อทริป / กระเป๋า</h3>
+                    <button onclick="closeModal('editWalletNameModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-sm">✕</button>
+                </div>
+                <form onsubmit="handleRenameWallet(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อทริป / กิจกรรมใหม่</label>
+                        <input type="text" id="editWalletNameInput" required placeholder="ระบุชื่อทริป..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm font-medium">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="closeModal('editWalletNameModal')" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">ยกเลิก</button>
+                        <button type="submit" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs shadow-sm transition">บันทึกชื่อใหม่</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 3. QR PromptPay Payment Modal -->
+        <div id="qrPayModal" class="fixed inset-0 md:absolute z-50 bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[380px] rounded-3xl p-5 shadow-2xl animate-fade-in max-h-[85vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs font-bold">QR</span>
+                        <h3 class="text-base font-bold text-slate-900">สแกนจ่าย PromptPay</h3>
+                    </div>
+                    <button onclick="closeModal('qrPayModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-sm">✕</button>
+                </div>
+                <form onsubmit="handleQrPayment(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อร้านค้า / รายการ</label>
+                        <input type="text" id="qrMerchantName" required placeholder="เช่น ค่าน้ำมัน ปตท., ร้านอาหาร" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนเงิน (บาท)</label>
+                        <input type="number" id="qrAmount" min="0.01" step="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm font-semibold">
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-medium text-slate-600">รูปแบบการหาร</label>
+                            <button type="button" onclick="selectAllQrMembers()" class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">หารเท่ากันทุกคน</button>
+                        </div>
+                        <div id="qrMembersPicker" class="flex flex-wrap gap-2">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-md shadow-emerald-500/20 transition">ยืนยันการจ่ายเงิน</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 4. Top-up Modal -->
+        <div id="topUpModal" class="fixed inset-0 md:absolute z-50 bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl animate-fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-base font-bold text-slate-900">เติมเงินเข้ากองกลาง</h3>
+                    <button onclick="closeModal('topUpModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-sm">✕</button>
+                </div>
+                <form onsubmit="handleTopUp(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสมาชิก</label>
+                        <select id="topUpMemberSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm bg-white">
+                            <!-- Rendered dynamically -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนเงินต่อคน (บาท)</label>
+                        <input type="number" id="topUpAmount" min="1" step="0.01" required placeholder="500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm font-semibold">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm shadow-md shadow-amber-500/20 transition">ยืนยันเติมเงิน</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 5. Reset Demo Data Confirmation Modal -->
+        <div id="resetConfirmModal" class="fixed inset-0 md:absolute z-50 bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[340px] rounded-3xl p-6 shadow-2xl animate-fade-in text-center">
+                <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3 text-xl font-bold">↺</div>
+                <h3 class="text-base font-bold text-slate-900">รีเซ็ตข้อมูลตัวอย่าง?</h3>
+                <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">ข้อมูลกระเป๋าทั้งหมดใน Supabase และในเครื่องจะถูกล้างและคืนค่ากลับเป็นตัวอย่าง "ทริปเชียงใหม่ 3 วัน 2 คืน"</p>
+                <div class="grid grid-cols-2 gap-2.5 mt-5">
+                    <button onclick="closeModal('resetConfirmModal')" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">ยกเลิก</button>
+                    <button onclick="confirmResetDemoData()" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition">ยืนยันรีเซ็ต</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Delete Transaction Confirmation Modal -->
+        <div id="deleteTxConfirmModal" class="fixed inset-0 md:absolute z-50 bg-slate-900/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+            <div class="bg-white w-full max-w-[340px] rounded-3xl p-6 shadow-2xl animate-fade-in text-center">
+                <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3 text-xl font-bold">!</div>
+                <h3 class="text-base font-bold text-slate-900">ยืนยันลบรายการนี้?</h3>
+                <p id="deleteTxModalDesc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">ระบบจะคำนวณยอดเงินคงเหลือและโควตารายบุคคลใหม่ทันที</p>
+                <div class="grid grid-cols-2 gap-2.5 mt-5">
+                    <button onclick="closeModal('deleteTxConfirmModal')" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">ยกเลิก</button>
+                    <button onclick="confirmDeleteTransaction()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition">ลบรายการ</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. SUPABASE CONFIGURATION & CLIENT
+        // ==========================================
+        const SUPABASE_URL = 'https://fljckurrcoixorbfabvx.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_G6_1c5Lcc-h59S-ps8SyLg__wQX2hTJ';
+        const STORAGE_KEY = 'splitwallet_cloud_cache_v1';
+
+        let supabaseClient = null;
+        try {
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+            }
+        } catch (err) {
+            console.warn('Supabase client init error:', err);
+        }
+
+        // ==========================================
+        // 2. CONSTANTS & SATANG PRECISION MATH
+        // ==========================================
+        const AVATAR_COLORS = [
+            'bg-emerald-500', 'bg-blue-500', 'bg-violet-500',
+            'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-indigo-500'
+        ];
+
+        function toSatang(baht) {
+            return Math.round(Number(baht || 0) * 100);
+        }
+
+        function formatSatang(satang, showSign = false) {
+            const absVal = Math.abs(satang) / 100;
+            const formatted = absVal.toLocaleString('th-TH', {
+                minimumFractionDigits: satang % 100 === 0 ? 0 : 2,
+                maximumFractionDigits: 2
+            });
+            if (satang < 0) return `-${formatted} ฿`;
+            if (showSign && satang > 0) return `+${formatted} ฿`;
+            return `${formatted} ฿`;
+        }
+
+        /**
+         * Splits integer satang evenly across memberIds, distributing remainder satangs
+         * fairly so the sum matches totalSatang 100% with zero floating-point drift.
+         */
+        function splitSatangEvenly(totalSatang, memberIds) {
+            const shares = {};
+            const n = memberIds.length;
+            if (n === 0) return shares;
+            const base = Math.floor(totalSatang / n);
+            let remainder = totalSatang % n;
+            memberIds.forEach((id) => {
+                shares[id] = base + (remainder > 0 ? 1 : 0);
+                if (remainder > 0) remainder--;
+            });
+            return shares;
+        }
+
+        function getInitialChar(name) {
+            if (!name) return '?';
+            return Array.from(name.trim())[0] || '?';
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function nowTimeString() {
+            const d = new Date();
+            return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+        }
+
+        // ==========================================
+        // 3. DEFAULT DEMO WALLET & STATE
+        // ==========================================
+        function createDefaultWallet() {
+            const m1 = 'm_pluem', m2 = 'm_mint', m3 = 'm_beam', m4 = 'm_fah';
+            return {
+                id: 'w_chiangmai',
+                name: 'ทริปเชียงใหม่ 3 วัน 2 คืน',
+                isSettled: false,
+                settledAt: null,
+                settlementTransfers: [],
+                createdAt: new Date().toISOString(),
+                members: [
+                    { id: m1, name: 'ปลื้ม', color: 'bg-emerald-500' },
+                    { id: m2, name: 'มิ้นท์', color: 'bg-blue-500' },
+                    { id: m3, name: 'บีม', color: 'bg-violet-500' },
+                    { id: m4, name: 'ฟ้า', color: 'bg-amber-500' }
+                ],
+                transactions: [
+                    {
+                        id: 'tx_init_1',
+                        type: 'deposit',
+                        title: 'โอนเงินกองกลางตั้งต้น (4 คน)',
+                        amountSatang: 800000,
+                        timestamp: '09:00 น.',
+                        shares: { [m1]: 200000, [m2]: 200000, [m3]: 200000, [m4]: 200000 }
+                    },
+                    {
+                        id: 'tx_qr_1',
+                        type: 'qr',
+                        title: 'ค่าน้ำมันรถเช่า ปตท.',
+                        amountSatang: 120000,
+                        timestamp: '11:30 น.',
+                        shares: { [m1]: 30000, [m2]: 30000, [m3]: 30000, [m4]: 30000 }
+                    },
+                    {
+                        id: 'tx_split_1',
+                        type: 'split',
+                        title: 'ข้าวซอยนิมมาน',
+                        amountSatang: 56000,
+                        timestamp: '13:15 น.',
+                        shares: { [m1]: 15500, [m2]: 13500, [m3]: 15500, [m4]: 11500 },
+                        items: [
+                            { name: 'ข้าวซอยเนื้อ (ปลื้ม, บีม)', priceSatang: 24000, memberIds: [m1, m3] },
+                            { name: 'ข้าวซอยไก่ (มิ้นท์, ฟ้า)', priceSatang: 18000, memberIds: [m2, m4] },
+                            { name: 'หมูสะเต๊ะชุดใหญ่', priceSatang: 14000, memberIds: [m1, m2, m3, m4] }
+                        ]
+                    }
+                ]
+            };
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.wallets) && parsed.wallets.length > 0) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('Local cache load error:', e);
+            }
+            const defaultWallet = createDefaultWallet();
+            return {
+                activeWalletId: defaultWallet.id,
+                wallets: [defaultWallet]
+            };
+        }
+
+        let state = loadLocalState();
+
+        const uiState = {
+            activeTab: 'dashboard',
+            cloudStatus: 'syncing', // 'connected' | 'syncing' | 'offline'
+            expandedTxIds: {},
+            pendingDeleteTxId: null,
+            qrSelectedMembers: [],
+            isScanningReceipt: false,
+            splitDraft: {
+                merchantName: '',
+                items: []
+            }
+        };
+
+        function saveLocalCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn('Local cache save error:', e);
+            }
+        }
+
+        function getActiveWallet() {
+            let w = state.wallets.find(item => item.id === state.activeWalletId);
+            if (!w && state.wallets.length > 0) {
+                w = state.wallets[0];
+                state.activeWalletId = w.id;
+            }
+            if (!w) {
+                w = createDefaultWallet();
+                state.wallets = [w];
+                state.activeWalletId = w.id;
+            }
+            return w;
+        }
+
+        function getWalletStats(wallet) {
+            const memberStats = {};
+            wallet.members.forEach(m => {
+                memberStats[m.id] = {
+                    ...m,
+                    depositedSatang: 0,
+                    spentSatang: 0,
+                    remainingSatang: 0
+                };
+            });
+
+            let totalDepositedSatang = 0;
+            let totalSpentSatang = 0;
+            let expenseCount = 0;
+
+            (wallet.transactions || []).forEach(tx => {
+                if (tx.type === 'deposit') {
+                    totalDepositedSatang += tx.amountSatang;
+                    Object.entries(tx.shares || {}).forEach(([mId, val]) => {
+                        if (memberStats[mId]) memberStats[mId].depositedSatang += val;
+                    });
+                } else {
+                    expenseCount++;
+                    totalSpentSatang += tx.amountSatang;
+                    Object.entries(tx.shares || {}).forEach(([mId, val]) => {
+                        if (memberStats[mId]) memberStats[mId].spentSatang += val;
+                    });
+                }
+            });
+
+            Object.values(memberStats).forEach(ms => {
+                ms.remainingSatang = ms.depositedSatang - ms.spentSatang;
+            });
+
+            return {
+                totalDepositedSatang,
+                totalSpentSatang,
+                totalRemainingSatang: totalDepositedSatang - totalSpentSatang,
+                expenseCount,
+                members: wallet.members.map(m => memberStats[m.id])
+            };
+        }
+
+        // ==========================================
+        // 4. SUPABASE SYNC & REALTIME LOGIC
+        // ==========================================
+        function setCloudStatus(status) {
+            uiState.cloudStatus = status;
+            const pill = document.getElementById('cloudStatusPill');
+            const syncIcon = document.getElementById('syncIconSvg');
+            if (!pill) return;
+
+            if (status === 'connected') {
+                pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 transition-colors';
+                pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Supabase เชื่อมต่อแล้ว</span>`;
+                if (syncIcon) syncIcon.classList.remove('animate-spin');
+            } else if (status === 'syncing') {
+                pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80 transition-colors';
+                pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span><span>กำลังซิงค์...</span>`;
+                if (syncIcon) syncIcon.classList.add('animate-spin');
+            } else {
+                pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200/80 transition-colors';
+                pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>ออฟไลน์ (ใช้ข้อมูลในเครื่อง)</span>`;
+                if (syncIcon) syncIcon.classList.remove('animate-spin');
+            }
+        }
+
+        async function upsertWalletToSupabase(wallet) {
+            saveLocalCache();
+            if (!supabaseClient) {
+                setCloudStatus('offline');
+                return false;
+            }
+            setCloudStatus('syncing');
+            try {
+                const payload = {
+                    id: wallet.id,
+                    name: wallet.name,
+                    is_settled: !!wallet.isSettled,
+                    data: wallet,
+                    updated_at: new Date().toISOString()
+                };
+                const { error } = await supabaseClient
+                    .from('wallets')
+                    .upsert(payload, { onConflict: 'id' });
+
+                if (error) throw error;
+                setCloudStatus('connected');
+                return true;
+            } catch (err) {
+                console.error('Supabase upsert error:', err);
+                setCloudStatus('offline');
+                if (err && (err.code === '42P01' || String(err.message).includes('wallets'))) {
+                    showToast('ยังไม่ได้สร้างตาราง wallets ใน Supabase (กำลังใช้ข้อมูลในเครื่อง)', 'error');
+                } else {
+                    showToast('บันทึกขึ้น Supabase ไม่สำเร็จ (สำรองไว้ในเครื่องแล้ว)', 'error');
+                }
+                return false;
+            }
+        }
+
+        async function syncFromSupabase(showFeedback = false) {
+            if (!supabaseClient) {
+                setCloudStatus('offline');
+                return;
+            }
+            setCloudStatus('syncing');
+            try {
+                const { data: rows, error } = await supabaseClient
+                    .from('wallets')
+                    .select('id, name, is_settled, data, updated_at')
+                    .order('updated_at', { ascending: false });
+
+                if (error) throw error;
+
+                if (rows && rows.length > 0) {
+                    const loadedWallets = rows
+                        .map(r => r.data)
+                        .filter(w => w && w.id && Array.isArray(w.members));
+
+                    if (loadedWallets.length > 0) {
+                        state.wallets = loadedWallets;
+                        if (!state.wallets.some(w => w.id === state.activeWalletId)) {
+                            state.activeWalletId = state.wallets[0].id;
+                        }
+                        saveLocalCache();
+                        render();
+                    }
+                    setCloudStatus('connected');
+                    if (showFeedback) showToast('ซิงค์ข้อมูลล่าสุดจาก Supabase แล้ว');
+                } else {
+                    // Empty table: automatically seed default demo wallet to Supabase
+                    const demoWallet = createDefaultWallet();
+                    state.wallets = [demoWallet];
+                    state.activeWalletId = demoWallet.id;
+                    saveLocalCache();
+                    await upsertWalletToSupabase(demoWallet);
+                    render();
+                    if (showFeedback) showToast('สร้างข้อมูลตัวอย่างบน Supabase เรียบร้อยแล้ว');
+                }
+            } catch (err) {
+                console.error('Supabase fetch error:', err);
+                setCloudStatus('offline');
+                if (err && (err.code === '42P01' || String(err.message).includes('wallets'))) {
+                    showToast('ไม่พบตาราง wallets ใน Supabase กรุณารัน SQL สร้างตารางก่อน', 'error');
+                } else if (showFeedback) {
+                    showToast('ไม่สามารถเชื่อมต่อ Supabase ได้ กำลังใช้ข้อมูลในเครื่อง', 'error');
+                }
+            }
+        }
+
+        function manualSyncFromSupabase() {
+            syncFromSupabase(true);
+        }
+
+        function initRealtimeSubscription() {
+            if (!supabaseClient) return;
+            try {
+                supabaseClient
+                    .channel('public:wallets')
+                    .on(
+                        'postgres_changes',
+                        { event: '*', schema: 'public', table: 'wallets' },
+                        () => {
+                            // Refresh silently when another device updates wallets
+                            syncFromSupabase(false);
+                        }
+                    )
+                    .subscribe();
+            } catch (err) {
+                console.warn('Realtime subscription warning:', err);
+            }
+        }
+
+        // ==========================================
+        // 5. TOAST & MODAL CONTROLS
+        // ==========================================
+        let toastTimer = null;
+        function showToast(message, type = 'success') {
+            const el = document.getElementById('toast');
+            el.textContent = message;
+            el.className = `fixed md:absolute top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-medium text-white shadow-lg transition-all duration-300 max-w-[90%] text-center ${type === 'error' ? 'bg-rose-600' : 'bg-slate-900'}`;
+            el.style.opacity = '1';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.style.opacity = '0';
+            }, 2800);
+        }
+
+        function openModal(id) {
+            const wallet = getActiveWallet();
+
+            if (id === 'createWalletModal') {
+                document.getElementById('newWalletName').value = '';
+                const list = document.getElementById('newWalletMembersList');
+                list.innerHTML = '';
+                addMemberInputRow('ฉัน', 1000);
+                addMemberInputRow('เพื่อน A', 1000);
+                addMemberInputRow('เพื่อน B', 1000);
+            }
+
+            if (id === 'editWalletNameModal') {
+                document.getElementById('editWalletNameInput').value = wallet.name;
+            }
+
+            if (id === 'qrPayModal') {
+                if (wallet.isSettled) {
+                    return showToast('กระเป๋านี้ปิดแล้ว กรุณาเปิดกระเป๋าอีกครั้งก่อนสแกนจ่าย', 'error');
+                }
+                document.getElementById('qrMerchantName').value = '';
+                document.getElementById('qrAmount').value = '';
+                uiState.qrSelectedMembers = wallet.members.map(m => m.id);
+                renderQrMembersPicker();
+            }
+
+            if (id === 'topUpModal') {
+                if (wallet.isSettled) {
+                    return showToast('กระเป๋านี้ปิดแล้ว กรุณาเปิดกระเป๋าอีกครั้งก่อนเติมเงิน', 'error');
+                }
+                const select = document.getElementById('topUpMemberSelect');
+                select.innerHTML = `<option value="ALL">ทุกคนในกระเป๋า (${wallet.members.length} คน)</option>` +
+                    wallet.members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+                document.getElementById('topUpAmount').value = '500';
+            }
+
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==========================================
+        // 6. WALLET & TRANSACTION ACTIONS
+        // ==========================================
+        function selectWallet(walletId) {
+            state.activeWalletId = walletId;
+            uiState.splitDraft = { merchantName: '', items: [] };
+            saveLocalCache();
+            render();
+        }
+
+        function switchTab(tab) {
+            uiState.activeTab = tab;
+            render();
+            document.getElementById('mainContent').scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function addMemberInputRow(defaultName = '', defaultDeposit = 1000) {
+            const container = document.getElementById('newWalletMembersList');
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2 member-row';
+            row.innerHTML = `
+                <input type="text" required value="${escapeHtml(defaultName)}" placeholder="ชื่อสมาชิก" class="member-name-input flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs">
+                <input type="number" min="0" step="1" required value="${defaultDeposit}" placeholder="บาท" class="member-deposit-input w-24 px-2.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs text-right">
+                <button type="button" onclick="this.parentElement.remove()" class="w-8 h-8 shrink-0 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-400 text-xs flex items-center justify-center transition">✕</button>
+            `;
+            container.appendChild(row);
+        }
+
+        async function handleCreateWallet(e) {
+            e.preventDefault();
+            const name = document.getElementById('newWalletName').value.trim();
+            const rows = Array.from(document.querySelectorAll('#newWalletMembersList .member-row'));
+            const parsedMembers = rows
+                .map(row => ({
+                    name: row.querySelector('.member-name-input').value.trim(),
+                    depositSatang: toSatang(row.querySelector('.member-deposit-input').value)
+                }))
+                .filter(m => m.name.length > 0);
+
+            if (!name) return showToast('กรุณาระบุชื่อทริป', 'error');
+            if (parsedMembers.length < 2) return showToast('กรุณาระบุสมาชิกอย่างน้อย 2 คน', 'error');
+
+            const walletId = 'w_' + Date.now();
+            const members = parsedMembers.map((pm, idx) => ({
+                id: 'm_' + Date.now() + '_' + idx,
+                name: pm.name,
+                color: AVATAR_COLORS[idx % AVATAR_COLORS.length]
+            }));
+
+            const shares = {};
+            let totalDepositSatang = 0;
+            parsedMembers.forEach((pm, idx) => {
+                if (pm.depositSatang > 0) {
+                    shares[members[idx].id] = pm.depositSatang;
+                    totalDepositSatang += pm.depositSatang;
+                }
+            });
+
+            const transactions = [];
+            if (totalDepositSatang > 0) {
+                transactions.push({
+                    id: 'tx_' + Date.now(),
+                    type: 'deposit',
+                    title: `โอนเงินกองกลางตั้งต้น (${members.length} คน)`,
+                    amountSatang: totalDepositSatang,
+                    timestamp: nowTimeString(),
+                    shares
+                });
+            }
+
+            const newWallet = {
+                id: walletId,
+                name,
+                isSettled: false,
+                settledAt: null,
+                settlementTransfers: [],
+                createdAt: new Date().toISOString(),
+                members,
+                transactions
+            };
+
+            state.wallets.unshift(newWallet);
+            state.activeWalletId = walletId;
+            uiState.activeTab = 'dashboard';
+            uiState.splitDraft = { merchantName: '', items: [] };
+            closeModal('createWalletModal');
+            render();
+
+            const saved = await upsertWalletToSupabase(newWallet);
+            showToast(saved ? `สร้างกระเป๋า "${name}" และบันทึกลง Supabase แล้ว` : `สร้างกระเป๋า "${name}" แล้ว (บันทึกในเครื่อง)`);
+        }
+
+        async function handleRenameWallet(e) {
+            e.preventDefault();
+            const wallet = getActiveWallet();
+            const newName = document.getElementById('editWalletNameInput').value.trim();
+            if (!newName) return showToast('กรุณาระบุชื่อทริป', 'error');
+
+            wallet.name = newName;
+            closeModal('editWalletNameModal');
+            render();
+
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? `เปลี่ยนชื่อเป็น "${newName}" และซิงค์แล้ว` : `เปลี่ยนชื่อเป็น "${newName}" แล้ว`);
+        }
+
+        function renderQrMembersPicker() {
+            const wallet = getActiveWallet();
+            const container = document.getElementById('qrMembersPicker');
+            container.innerHTML = wallet.members.map(m => {
+                const selected = uiState.qrSelectedMembers.includes(m.id);
+                return `
+                    <button type="button" onclick="toggleQrMember('${m.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition ${selected ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs' : 'bg-slate-50 text-slate-500 border-slate-200'}">
+                        ${escapeHtml(m.name)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectAllQrMembers() {
+            const wallet = getActiveWallet();
+            uiState.qrSelectedMembers = wallet.members.map(m => m.id);
+            renderQrMembersPicker();
+        }
+
+        function toggleQrMember(memberId) {
+            if (uiState.qrSelectedMembers.includes(memberId)) {
+                uiState.qrSelectedMembers = uiState.qrSelectedMembers.filter(id => id !== memberId);
+            } else {
+                uiState.qrSelectedMembers.push(memberId);
+            }
+            renderQrMembersPicker();
+        }
+
+        async function handleQrPayment(e) {
+            e.preventDefault();
+            const wallet = getActiveWallet();
+            if (wallet.isSettled) return showToast('กระเป๋านี้ปิดแล้ว', 'error');
+
+            const merchant = document.getElementById('qrMerchantName').value.trim();
+            const amountSatang = toSatang(document.getElementById('qrAmount').value);
+
+            if (!merchant) return showToast('กรุณาระบุชื่อร้านค้า', 'error');
+            if (amountSatang <= 0) return showToast('กรุณาระบุจำนวนเงินที่ถูกต้อง', 'error');
+            if (uiState.qrSelectedMembers.length === 0) return showToast('กรุณาเลือกสมาชิกอย่างน้อย 1 คน', 'error');
+
+            const shares = splitSatangEvenly(amountSatang, uiState.qrSelectedMembers);
+            wallet.transactions.unshift({
+                id: 'tx_' + Date.now(),
+                type: 'qr',
+                title: merchant,
+                amountSatang,
+                timestamp: nowTimeString(),
+                shares
+            });
+
+            closeModal('qrPayModal');
+            render();
+
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? `จ่ายเงิน ${formatSatang(amountSatang)} และบันทึกลง Supabase แล้ว` : `จ่ายเงิน ${formatSatang(amountSatang)} สำเร็จ`);
+        }
+
+        async function handleTopUp(e) {
+            e.preventDefault();
+            const wallet = getActiveWallet();
+            if (wallet.isSettled) return showToast('กระเป๋านี้ปิดแล้ว', 'error');
+
+            const target = document.getElementById('topUpMemberSelect').value;
+            const amountSatang = toSatang(document.getElementById('topUpAmount').value);
+
+            if (amountSatang <= 0) return showToast('กรุณาระบุจำนวนเงินที่ถูกต้อง', 'error');
+
+            const shares = {};
+            let totalSatang = 0;
+            let title = '';
+
+            if (target === 'ALL') {
+                wallet.members.forEach(m => { shares[m.id] = amountSatang; });
+                totalSatang = amountSatang * wallet.members.length;
+                title = `เติมเงินกองกลาง (${wallet.members.length} คน)`;
+            } else {
+                const member = wallet.members.find(m => m.id === target);
+                shares[target] = amountSatang;
+                totalSatang = amountSatang;
+                title = `เติมเงินโดย ${member ? member.name : 'สมาชิก'}`;
+            }
+
+            wallet.transactions.unshift({
+                id: 'tx_' + Date.now(),
+                type: 'deposit',
+                title,
+                amountSatang: totalSatang,
+                timestamp: nowTimeString(),
+                shares
+            });
+
+            closeModal('topUpModal');
+            render();
+
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? `เติมเงิน ${formatSatang(totalSatang)} และบันทึกลง Supabase แล้ว` : `เติมเงิน ${formatSatang(totalSatang)} เข้ากองกลางแล้ว`);
+        }
+
+        function requestDeleteTransaction(txId) {
+            const wallet = getActiveWallet();
+            if (wallet.isSettled) return showToast('ไม่สามารถลบรายการได้ขณะปิดกระเป๋า', 'error');
+            const tx = wallet.transactions.find(t => t.id === txId);
+            if (!tx) return;
+            uiState.pendingDeleteTxId = txId;
+            document.getElementById('deleteTxModalDesc').textContent = `ต้องการลบรายการ "${tx.title}" (${formatSatang(tx.amountSatang)}) และคำนวณยอดใหม่ใช่หรือไม่?`;
+            openModal('deleteTxConfirmModal');
+        }
+
+        async function confirmDeleteTransaction() {
+            const wallet = getActiveWallet();
+            const txId = uiState.pendingDeleteTxId;
+            closeModal('deleteTxConfirmModal');
+            if (!txId || wallet.isSettled) return;
+
+            wallet.transactions = wallet.transactions.filter(t => t.id !== txId);
+            uiState.pendingDeleteTxId = null;
+            render();
+
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? 'ลบรายการและอัปเดต Supabase แล้ว' : 'ลบรายการเรียบร้อยแล้ว');
+        }
+
+        function toggleTxExpand(txId) {
+            uiState.expandedTxIds[txId] = !uiState.expandedTxIds[txId];
+            render();
+        }
+
+        async function confirmResetDemoData() {
+            closeModal('resetConfirmModal');
+            setCloudStatus('syncing');
+
+            const demoWallet = createDefaultWallet();
+            state = {
+                activeWalletId: demoWallet.id,
+                wallets: [demoWallet]
+            };
+            uiState.activeTab = 'dashboard';
+            uiState.splitDraft = { merchantName: '', items: [] };
+            uiState.expandedTxIds = {};
+            saveLocalCache();
+            render();
+
+            if (supabaseClient) {
+                try {
+                    // Delete all existing rows in public.wallets then re-seed demo wallet
+                    const { error: delError } = await supabaseClient
+                        .from('wallets')
+                        .delete()
+                        .neq('id', '');
+                    if (delError) throw delError;
+
+                    await upsertWalletToSupabase(demoWallet);
+                    showToast('รีเซ็ตข้อมูลตัวอย่างบน Supabase เรียบร้อยแล้ว');
+                    return;
+                } catch (err) {
+                    console.error('Reset Supabase error:', err);
+                    setCloudStatus('offline');
+                }
+            }
+            showToast('รีเซ็ตข้อมูลตัวอย่างในเครื่องเรียบร้อยแล้ว');
+        }
+
+        // ==========================================
+        // 7. SMART RECEIPT SPLIT (AI OCR SIMULATION)
+        // ==========================================
+        function loadPresetReceipt(presetKey) {
+            const wallet = getActiveWallet();
+            if (wallet.isSettled) return showToast('กระเป๋านี้ปิดแล้ว กรุณาเปิดกระเป๋าอีกครั้งก่อนแยกบิล', 'error');
+
+            uiState.isScanningReceipt = true;
+            render();
+
+            setTimeout(() => {
+                const allIds = wallet.members.map(m => m.id);
+                const firstTwo = allIds.slice(0, Math.min(2, allIds.length));
+                const lastTwo = allIds.slice(Math.max(0, allIds.length - 2));
+
+                if (presetKey === 'mookata') {
+                    uiState.splitDraft = {
+                        merchantName: 'ช้างเผือกหมูกระทะ',
+                        items: [
+                            { id: 'i1', name: 'ชุดหมูกระทะจัมโบ้', priceSatang: 65000, memberIds: [...allIds] },
+                            { id: 'i2', name: 'เนื้อวัวสไลซ์พรีเมียม', priceSatang: 32000, memberIds: [...firstTwo] },
+                            { id: 'i3', name: 'กุ้งแม่น้ำเผา', priceSatang: 28000, memberIds: [...lastTwo] },
+                            { id: 'i4', name: 'น้ำอัดลม + น้ำแข็ง', priceSatang: 20000, memberIds: [...allIds] }
+                        ]
+                    };
+                } else if (presetKey === 'cafe') {
+                    uiState.splitDraft = {
+                        merchantName: 'คาเฟ่นิมมาน Roastery',
+                        items: [
+                            { id: 'i1', name: 'อเมริกาโน่เย็น (2 แก้ว)', priceSatang: 22000, memberIds: [...firstTwo] },
+                            { id: 'i2', name: 'มัทฉะลาเต้เย็น (2 แก้ว)', priceSatang: 26000, memberIds: [...lastTwo] },
+                            { id: 'i3', name: 'ครัวซองต์อัลมอนด์แชร์กัน', priceSatang: 20000, memberIds: [...allIds] }
+                        ]
+                    };
+                }
+                uiState.isScanningReceipt = false;
+                render();
+                showToast('AI OCR ดึงรายการจากใบเสร็จสำเร็จ');
+            }, 650);
+        }
+
+        function updateSplitMerchant(val) {
+            uiState.splitDraft.merchantName = val;
+        }
+
+        function addCustomSplitItem(e) {
+            e.preventDefault();
+            const wallet = getActiveWallet();
+            const nameInput = document.getElementById('customItemName');
+            const priceInput = document.getElementById('customItemPrice');
+            const name = nameInput.value.trim();
+            const priceSatang = toSatang(priceInput.value);
+
+            if (!name || priceSatang <= 0) return showToast('กรุณากรอกชื่อรายการและราคาให้ถูกต้อง', 'error');
+
+            uiState.splitDraft.items.push({
+                id: 'item_' + Date.now(),
+                name,
+                priceSatang,
+                memberIds: wallet.members.map(m => m.id)
+            });
+            nameInput.value = '';
+            priceInput.value = '';
+            render();
+        }
+
+        function removeSplitItem(itemId) {
+            uiState.splitDraft.items = uiState.splitDraft.items.filter(i => i.id !== itemId);
+            render();
+        }
+
+        function toggleSplitItemMember(itemId, memberId) {
+            const item = uiState.splitDraft.items.find(i => i.id === itemId);
+            if (!item) return;
+            if (item.memberIds.includes(memberId)) {
+                item.memberIds = item.memberIds.filter(id => id !== memberId);
+            } else {
+                item.memberIds.push(memberId);
+            }
+            render();
+        }
+
+        function toggleSplitItemAllMembers(itemId) {
+            const wallet = getActiveWallet();
+            const item = uiState.splitDraft.items.find(i => i.id === itemId);
+            if (!item) return;
+            if (item.memberIds.length === wallet.members.length) {
+                item.memberIds = [];
+            } else {
+                item.memberIds = wallet.members.map(m => m.id);
+            }
+            render();
+        }
+
+        async function confirmSmartSplit() {
+            const wallet = getActiveWallet();
+            if (wallet.isSettled) return showToast('กระเป๋านี้ปิดแล้ว กรุณาเปิดกระเป๋าอีกครั้งก่อนบันทึกบิล', 'error');
+            if (uiState.splitDraft.items.length === 0) return showToast('กรุณาเพิ่มรายการอาหารหรือสินค้าก่อน', 'error');
+
+            const unassigned = uiState.splitDraft.items.find(i => i.memberIds.length === 0);
+            if (unassigned) {
+                return showToast(`กรุณาเลือกสมาชิกสำหรับ "${unassigned.name}" อย่างน้อย 1 คน`, 'error');
+            }
+
+            const totalShares = {};
+            wallet.members.forEach(m => { totalShares[m.id] = 0; });
+            let grandTotalSatang = 0;
+
+            uiState.splitDraft.items.forEach(item => {
+                grandTotalSatang += item.priceSatang;
+                const itemShares = splitSatangEvenly(item.priceSatang, item.memberIds);
+                Object.entries(itemShares).forEach(([mId, val]) => {
+                    totalShares[mId] = (totalShares[mId] || 0) + val;
+                });
+            });
+
+            wallet.transactions.unshift({
+                id: 'tx_' + Date.now(),
+                type: 'split',
+                title: uiState.splitDraft.merchantName.trim() || 'ใบเสร็จแยกบิล AI',
+                amountSatang: grandTotalSatang,
+                timestamp: nowTimeString(),
+                shares: totalShares,
+                items: uiState.splitDraft.items.map(i => ({
+                    name: i.name,
+                    priceSatang: i.priceSatang,
+                    memberIds: [...i.memberIds]
+                }))
+            });
+
+            uiState.splitDraft = { merchantName: '', items: [] };
+            switchTab('dashboard');
+
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? `บันทึกบิลแยกยอด ${formatSatang(grandTotalSatang)} ลง Supabase แล้ว` : `บันทึกบิลแยกยอด ${formatSatang(grandTotalSatang)} แล้ว`);
+        }
+
+        // ==========================================
+        // 8. SETTLEMENT & CSV EXPORT
+        // ==========================================
+        async function settleWallet() {
+            const wallet = getActiveWallet();
+            const stats = getWalletStats(wallet);
+
+            wallet.isSettled = true;
+            wallet.settledAt = nowTimeString();
+            wallet.settlementTransfers = stats.members.map(m => ({
+                memberId: m.id,
+                name: m.name,
+                color: m.color,
+                amountSatang: m.remainingSatang,
+                status: m.remainingSatang > 0 ? 'refund' : (m.remainingSatang < 0 ? 'collect' : 'even')
+            }));
+
+            render();
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? 'ปิดกระเป๋าและบันทึกยอดโอนคืนลง Supabase แล้ว' : 'ปิดกระเป๋าและสรุปยอดโอนคืนอัตโนมัติเรียบร้อยแล้ว');
+        }
+
+        async function reopenWallet() {
+            const wallet = getActiveWallet();
+            wallet.isSettled = false;
+            wallet.settledAt = null;
+            wallet.settlementTransfers = [];
+
+            render();
+            const saved = await upsertWalletToSupabase(wallet);
+            showToast(saved ? `เปิดกระเป๋า "${wallet.name}" อีกครั้งและซิงค์แล้ว` : `เปิดใช้งานกระเป๋า "${wallet.name}" อีกครั้งแล้ว`);
+        }
+
+        function exportCSVReport() {
+            const wallet = getActiveWallet();
+            const stats = getWalletStats(wallet);
+
+            const rows = [
+                ['รายงานบัญชี SplitWallet', wallet.name],
+                ['สถานะ', wallet.isSettled ? `ปิดกระเป๋าแล้ว (${wallet.settledAt || ''})` : 'กำลังใช้งาน'],
+                [''],
+                ['สรุปยอดรายบุคคล', 'เติมเข้า (บาท)', 'ใช้จ่าย (บาท)', 'คงเหลือสุทธิ (บาท)'],
+                ...stats.members.map(m => [
+                    m.name,
+                    (m.depositedSatang / 100).toFixed(2),
+                    (m.spentSatang / 100).toFixed(2),
+                    (m.remainingSatang / 100).toFixed(2)
+                ]),
+                [''],
+                ['ประวัติรายการ', 'ประเภท', 'เวลา', 'จำนวนเงิน (บาท)'],
+                ...wallet.transactions.map(tx => [
+                    tx.title,
+                    tx.type === 'deposit' ? 'เติมเงิน' : (tx.type === 'qr' ? 'สแกนจ่าย QR' : 'แยกบิล AI'),
+                    tx.timestamp,
+                    (tx.amountSatang / 100).toFixed(2)
+                ])
+            ];
+
+            const csvContent = '\uFEFF' + rows
+                .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `SplitWallet_${wallet.name.replace(/\s+/g, '_')}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดรายงานบัญชี (CSV) แล้ว');
+        }
+
+        // ==========================================
+        // 9. RENDERERS
+        // ==========================================
+        function renderWalletSwitcher() {
+            const container = document.getElementById('walletSwitcher');
+            container.innerHTML = state.wallets.map(w => {
+                const isActive = w.id === state.activeWalletId;
+                return `
+                    <button data-wallet-id="${w.id}" onclick="selectWallet('${w.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition flex items-center gap-1.5 border ${isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-xs' : 'bg-slate-50 text-slate-500 border-slate-200/80 hover:bg-slate-100'}">
+                        <span class="w-1.5 h-1.5 rounded-full ${w.isSettled ? 'bg-slate-400' : 'bg-emerald-500'}"></span>
+                        <span>${escapeHtml(w.name)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const activePill = container.querySelector(`[data-wallet-id="${state.activeWalletId}"]`);
+            if (activePill) {
+                activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+        }
+
+        function renderBottomNav() {
+            const tabs = [
+                {
+                    id: 'dashboard',
+                    label: 'หน้าหลัก',
+                    icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955a1.126 1.126 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75"/>`
+                },
+                {
+                    id: 'split',
+                    label: 'สแกนบิล',
+                    icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>`
+                },
+                {
+                    id: 'history',
+                    label: 'ประวัติ',
+                    icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>`
+                },
+                {
+                    id: 'settlement',
+                    label: 'ปิดกระเป๋า',
+                    icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>`
+                }
+            ];
+
+            document.getElementById('bottomNav').innerHTML = tabs.map(t => {
+                const active = uiState.activeTab === t.id;
+                return `
+                    <button onclick="switchTab('${t.id}')" class="flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-emerald-600 bg-emerald-50/70' : 'text-slate-400 hover:text-slate-600'}">
+                        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="${active ? '2.2' : '1.8'}" viewBox="0 0 24 24">${t.icon}</svg>
+                        <span class="text-[10px] font-medium">${t.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderActiveTripBanner(wallet) {
+            return `
+                <div class="flex items-center justify-between bg-white px-3.5 py-2.5 rounded-2xl border border-slate-100 shadow-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 shrink-0 rounded-full ${wallet.isSettled ? 'bg-slate-400' : 'bg-emerald-500'}"></span>
+                        <span class="text-[11px] text-slate-400 shrink-0">กระเป๋าปัจจุบัน:</span>
+                        <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(wallet.name)}</span>
+                    </div>
+                    <button onclick="openModal('editWalletNameModal')" class="shrink-0 text-[11px] font-medium text-emerald-600 hover:bg-emerald-50 px-2 py-1 rounded-lg transition">
+                        แก้ไข
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderDashboardView() {
+            const wallet = getActiveWallet();
+            const stats = getWalletStats(wallet);
+
+            return `
+                <div class="animate-fade-in space-y-5">
+                    <!-- Dark Gradient Hero Balance Card -->
+                    <div class="bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 rounded-3xl p-5 text-white shadow-xl shadow-slate-900/15 relative overflow-hidden">
+                        <div class="absolute -right-10 -top-10 w-40 h-40 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+                        <!-- Active Trip Name + Edit Icon + Status Pill -->
+                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="w-7 h-7 shrink-0 rounded-lg bg-white/10 flex items-center justify-center text-emerald-300">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6"/>
+                                    </svg>
+                                </div>
+                                <h1 class="text-sm font-bold text-white truncate">${escapeHtml(wallet.name)}</h1>
+                                <button onclick="openModal('editWalletNameModal')" title="แก้ไขชื่อทริป" class="shrink-0 p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <span class="shrink-0 text-[10px] font-medium px-2.5 py-1 rounded-full ${wallet.isSettled ? 'bg-slate-700 text-slate-300' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}">
+                                ${wallet.isSettled ? '● ปิดกระเป๋าแล้ว' : '● กำลังใช้งาน'}
+                            </span>
+                        </div>
+
+                        <!-- Remaining Balance -->
+                        <div>
+                            <p class="text-xs text-slate-300 font-light">ยอดเงินกองกลางคงเหลือ</p>
+                            <h2 class="text-3xl font-bold tracking-tight mt-1 ${stats.totalRemainingSatang < 0 ? 'text-rose-400' : 'text-white'}">
+                                ${formatSatang(stats.totalRemainingSatang)}
+                            </h2>
+                        </div>
+
+                        <!-- Deposited & Spent -->
+                        <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/10">
+                            <div>
+                                <p class="text-[11px] text-slate-300">เงินเข้ากองกลาง (${wallet.members.length} คน)</p>
+                                <p class="text-sm font-semibold text-emerald-400 mt-0.5">${formatSatang(stats.totalDepositedSatang)}</p>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-slate-300">ใช้จ่ายไปแล้ว</p>
+                                <p class="text-sm font-semibold text-white mt-0.5">${formatSatang(stats.totalSpentSatang)}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4 Quick Action Buttons -->
+                    <div class="grid grid-cols-4 gap-2.5">
+                        <button onclick="openModal('qrPayModal')" class="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs hover:border-emerald-200 flex flex-col items-center gap-2 transition active:scale-95">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shadow-emerald-500/30">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/></svg>
+                            </div>
+                            <span class="text-[11px] font-medium text-slate-700">สแกนจ่าย</span>
+                        </button>
+
+                        <button onclick="switchTab('split')" class="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs hover:border-blue-200 flex flex-col items-center gap-2 transition active:scale-95">
+                            <div class="w-10 h-10 rounded-xl bg-blue-500 text-white flex items-center justify-center shadow-sm shadow-blue-500/30">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <span class="text-[11px] font-medium text-slate-700">แยกบิล AI</span>
+                        </button>
+
+                        <button onclick="openModal('topUpModal')" class="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs hover:border-amber-200 flex flex-col items-center gap-2 transition active:scale-95">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm shadow-amber-500/30">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                            </div>
+                            <span class="text-[11px] font-medium text-slate-700">เติมเงิน</span>
+                        </button>
+
+                        <button onclick="switchTab('settlement')" class="bg-white rounded-2xl p-3 border border-slate-100 shadow-xs hover:border-slate-300 flex flex-col items-center gap-2 transition active:scale-95">
+                            <div class="w-10 h-10 rounded-xl bg-slate-800 text-white flex items-center justify-center shadow-sm shadow-slate-800/20">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </div>
+                            <span class="text-[11px] font-medium text-slate-700">ปิดกระเป๋า</span>
+                        </button>
+                    </div>
+
+                    <!-- Member Quotas Section -->
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-900">โควตารายบุคคล</h3>
+                            <span class="text-[11px] text-slate-400">อัปเดตเรียลไทม์</span>
+                        </div>
+                        <div class="space-y-3">
+                            ${stats.members.map(m => {
+                                const isOverdraft = m.remainingSatang < 0;
+                                const percent = m.depositedSatang > 0
+                                    ? Math.max(0, Math.min(100, Math.round((m.remainingSatang / m.depositedSatang) * 100)))
+                                    : (isOverdraft ? 0 : 100);
+                                return `
+                                    <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <div class="w-10 h-10 shrink-0 rounded-full ${m.color} text-white font-bold text-sm flex items-center justify-center shadow-xs">
+                                                    ${escapeHtml(getInitialChar(m.name))}
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(m.name)}</p>
+                                                    <p class="text-[11px] text-slate-400">เติม ${formatSatang(m.depositedSatang)} • ใช้ไป ${formatSatang(m.spentSatang)}</p>
+                                                </div>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <p class="text-sm font-bold ${isOverdraft ? 'text-rose-600' : 'text-emerald-600'}">${formatSatang(m.remainingSatang)}</p>
+                                                <p class="text-[10px] ${isOverdraft ? 'text-rose-500 font-medium' : 'text-slate-400'}">
+                                                    ${isOverdraft ? 'ค้างชำระ (ต้องโอนเพิ่ม)' : 'โควตาคงเหลือ'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+                                            <div class="h-full rounded-full transition-all duration-300 ${isOverdraft ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${isOverdraft ? 100 : percent}%"></div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSplitView() {
+            const wallet = getActiveWallet();
+            const draft = uiState.splitDraft;
+
+            const memberTotals = {};
+            wallet.members.forEach(m => { memberTotals[m.id] = 0; });
+            let grandTotalSatang = 0;
+
+            draft.items.forEach(item => {
+                grandTotalSatang += item.priceSatang;
+                if (item.memberIds.length > 0) {
+                    const shares = splitSatangEvenly(item.priceSatang, item.memberIds);
+                    Object.entries(shares).forEach(([mId, val]) => {
+                        memberTotals[mId] = (memberTotals[mId] || 0) + val;
+                    });
+                }
+            });
+
+            return `
+                <div class="animate-fade-in space-y-4">
+                    ${renderActiveTripBanner(wallet)}
+
+                    <!-- AI OCR Preset Card -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3 relative overflow-hidden">
+                        ${uiState.isScanningReceipt ? `
+                            <div class="absolute inset-0 bg-slate-900/80 backdrop-blur-[1px] z-10 flex flex-col items-center justify-center text-white">
+                                <div class="w-full h-1 bg-emerald-400 shadow-[0_0_12px_#34d399] absolute top-0 animate-scan"></div>
+                                <p class="text-xs font-semibold">กำลังสแกนใบเสร็จด้วย AI OCR...</p>
+                            </div>
+                        ` : ''}
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">สแกนใบเสร็จแยกบิล (Smart Split)</h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">จำลอง AI OCR ดึงรายการจากใบเสร็จ หรือเพิ่มรายการเอง</p>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2">
+                            <button onclick="loadPresetReceipt('mookata')" class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold flex items-center justify-between transition">
+                                <span>จำลองสแกน: บิลหมูกระทะ</span>
+                                <span class="font-bold">1,450 ฿</span>
+                            </button>
+                            <button onclick="loadPresetReceipt('cafe')" class="w-full py-2.5 px-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold flex items-center justify-between transition">
+                                <span>จำลองสแกน: บิลคาเฟ่นิมมาน</span>
+                                <span class="font-bold">680 ฿</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Merchant Name & Manual Add Item -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">ชื่อร้านค้า</label>
+                            <input type="text" value="${escapeHtml(draft.merchantName)}" oninput="updateSplitMerchant(this.value)" placeholder="เช่น ร้านอาหาร, ซูเปอร์มาร์เก็ต" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs font-medium">
+                        </div>
+
+                        <form onsubmit="addCustomSplitItem(event)" class="flex gap-2">
+                            <input type="text" id="customItemName" placeholder="เพิ่มรายการเอง..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs">
+                            <input type="number" id="customItemPrice" min="0.01" step="0.01" placeholder="ราคา" class="w-20 px-2.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs">
+                            <button type="submit" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">+ เพิ่ม</button>
+                        </form>
+                    </div>
+
+                    <!-- Items List -->
+                    ${draft.items.length > 0 ? `
+                        <div class="space-y-2.5">
+                            ${draft.items.map(item => {
+                                const allSelected = item.memberIds.length === wallet.members.length;
+                                return `
+                                    <div class="bg-white rounded-2xl p-3.5 border ${item.memberIds.length === 0 ? 'border-rose-300 bg-rose-50/30' : 'border-slate-100'} shadow-xs">
+                                        <div class="flex items-start justify-between gap-2 mb-2.5">
+                                            <div>
+                                                <p class="text-xs font-bold text-slate-800">${escapeHtml(item.name)}</p>
+                                                <p class="text-[11px] font-semibold text-emerald-600">${formatSatang(item.priceSatang)}</p>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <button type="button" onclick="toggleSplitItemAllMembers('${item.id}')" class="text-[10px] font-medium px-2 py-0.5 rounded-md ${allSelected ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-600'}">
+                                                    ${allSelected ? 'ล้างทั้งหมด' : 'เลือกทุกคน'}
+                                                </button>
+                                                <button onclick="removeSplitItem('${item.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1">✕</button>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            ${wallet.members.map(m => {
+                                                const active = item.memberIds.includes(m.id);
+                                                return `
+                                                    <button onclick="toggleSplitItemMember('${item.id}', '${m.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                                                        ${escapeHtml(m.name)}
+                                                    </button>
+                                                `;
+                                            }).join('')}
+                                        </div>
+                                        ${item.memberIds.length === 0 ? `<p class="text-[10px] text-rose-500 mt-1.5">กรุณาเลือกสมาชิกอย่างน้อย 1 คน</p>` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <!-- Live Split Summary -->
+                        <div class="bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+                            <div class="flex justify-between items-center border-b border-white/10 pb-2.5">
+                                <span class="text-xs text-slate-300">ยอดรวมใบเสร็จ</span>
+                                <span class="text-base font-bold text-emerald-400">${formatSatang(grandTotalSatang)}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                ${wallet.members.map(m => `
+                                    <div class="flex justify-between items-center bg-white/5 px-2.5 py-1.5 rounded-xl text-xs">
+                                        <span class="text-slate-300 truncate">${escapeHtml(m.name)}</span>
+                                        <span class="font-semibold">${formatSatang(memberTotals[m.id] || 0)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <button onclick="confirmSmartSplit()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs shadow-md transition">
+                                ยืนยันหักยอดจากกองกลาง
+                            </button>
+                        </div>
+                    ` : `
+                        <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-200">
+                            <p class="text-xs text-slate-400">กดปุ่มจำลองสแกนใบเสร็จด้านบน หรือเพิ่มรายการเองเพื่อเริ่มแยกบิล</p>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderHistoryView() {
+            const wallet = getActiveWallet();
+
+            if (!wallet.transactions || wallet.transactions.length === 0) {
+                return `
+                    <div class="animate-fade-in space-y-4">
+                        ${renderActiveTripBanner(wallet)}
+                        <div class="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-xs">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-800">ยังไม่มีประวัติรายการ</h3>
+                            <p class="text-xs text-slate-400 mt-1">เริ่มต้นด้วยการเติมเงินเข้ากองกลาง สแกนจ่าย QR หรือสแกนใบเสร็จ</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="animate-fade-in space-y-3">
+                    ${renderActiveTripBanner(wallet)}
+                    <div class="flex justify-between items-center px-1">
+                        <h3 class="text-sm font-bold text-slate-800">ประวัติรายการ (${wallet.transactions.length})</h3>
+                        <button onclick="exportCSVReport()" class="text-xs font-medium text-emerald-600 hover:underline">ส่งออก CSV</button>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        ${wallet.transactions.map(tx => {
+                            const isDeposit = tx.type === 'deposit';
+                            const isExpanded = !!uiState.expandedTxIds[tx.id];
+                            return `
+                                <div class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-xs">
+                                    <div class="flex items-center justify-between gap-3 cursor-pointer" onclick="toggleTxExpand('${tx.id}')">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <div class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${isDeposit ? 'bg-amber-50 text-amber-600' : (tx.type === 'qr' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600')}">
+                                                ${isDeposit
+                                                    ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>`
+                                                    : (tx.type === 'qr'
+                                                        ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5z"/></svg>`
+                                                        : `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>`)}
+                                            </div>
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(tx.title)}</p>
+                                                <p class="text-[10px] text-slate-400">${tx.timestamp} • แตะเพื่อดูรายละเอียด</p>
+                                            </div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <p class="text-xs font-bold ${isDeposit ? 'text-emerald-600' : 'text-slate-900'}">
+                                                ${isDeposit ? '+' : '-'}${formatSatang(tx.amountSatang)}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    ${isExpanded ? `
+                                        <div class="mt-3 pt-3 border-t border-slate-100 space-y-2 animate-fade-in">
+                                            ${tx.items ? `
+                                                <div class="space-y-1 mb-2">
+                                                    <p class="text-[10px] font-semibold text-slate-400">รายการในใบเสร็จ:</p>
+                                                    ${tx.items.map(it => `
+                                                        <div class="flex justify-between text-[11px] text-slate-600">
+                                                            <span>• ${escapeHtml(it.name)}</span>
+                                                            <span>${formatSatang(it.priceSatang)}</span>
+                                                        </div>
+                                                    `).join('')}
+                                                </div>
+                                            ` : ''}
+                                            <div class="space-y-1">
+                                                <p class="text-[10px] font-semibold text-slate-400">สัดส่วนรายบุคคล:</p>
+                                                <div class="flex flex-wrap gap-1.5">
+                                                    ${Object.entries(tx.shares || {}).filter(([, v]) => v > 0).map(([mId, val]) => {
+                                                        const m = wallet.members.find(x => x.id === mId);
+                                                        return `<span class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">${escapeHtml(m ? m.name : 'สมาชิก')}: ${formatSatang(val)}</span>`;
+                                                    }).join('')}
+                                                </div>
+                                            </div>
+                                            ${!wallet.isSettled ? `
+                                                <div class="pt-1 flex justify-end">
+                                                    <button onclick="requestDeleteTransaction('${tx.id}')" class="text-[11px] font-medium text-rose-500 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition">
+                                                        ลบรายการนี้ (Undo)
+                                                    </button>
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSettlementView() {
+            const wallet = getActiveWallet();
+            const stats = getWalletStats(wallet);
+
+            // BEFORE SETTLEMENT: Never show transfer slips/records, only net balance preview
+            if (!wallet.isSettled) {
+                return `
+                    <div class="animate-fade-in space-y-4">
+                        ${renderActiveTripBanner(wallet)}
+
+                        ${stats.expenseCount === 0 ? `
+                            <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-800">
+                                ยังไม่มีรายการใช้จ่ายในกระเป๋านี้ หากปิดกระเป๋าตอนนี้ ระบบจะคืนเงินตั้งต้นตามยอดเดิมให้สมาชิกทุกคน
+                            </div>
+                        ` : ''}
+
+                        <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-lg">
+                            <p class="text-xs text-slate-300">สรุปยอดสุทธิก่อนปิดกระเป๋า</p>
+                            <h3 class="text-2xl font-bold mt-1">${formatSatang(stats.totalRemainingSatang)}</h3>
+                            <p class="text-[11px] text-slate-400 mt-1">ยอดเงินคงเหลือสุทธิในกองกลางพร้อมคำนวณคืน</p>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3">
+                            <h4 class="text-xs font-bold text-slate-800">ยอดสุทธิรายบุคคล (พรีวิวก่อนปิดกระเป๋า)</h4>
+                            ${stats.members.map(m => {
+                                const isOverdraft = m.remainingSatang < 0;
+                                return `
+                                    <div class="flex items-center justify-between py-2 border-b border-slate-50 last:border-0">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-full ${m.color} text-white text-xs font-bold flex items-center justify-center">
+                                                ${escapeHtml(getInitialChar(m.name))}
+                                            </div>
+                                            <div>
+                                                <p class="text-xs font-bold text-slate-800">${escapeHtml(m.name)}</p>
+                                                <p class="text-[10px] ${isOverdraft ? 'text-rose-500 font-medium' : 'text-emerald-600'}">
+                                                    ${isOverdraft ? 'ต้องโอนเพิ่ม' : 'ได้รับเงินคืน'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span class="text-xs font-bold ${isOverdraft ? 'text-rose-600' : 'text-emerald-600'}">
+                                            ${formatSatang(m.remainingSatang, true)}
+                                        </span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <button onclick="settleWallet()" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 transition active:scale-[0.99]">
+                            ปิดกระเป๋าและโอนเงินคืนอัตโนมัติ
+                        </button>
+                    </div>
+                `;
+            }
+
+            // AFTER SETTLEMENT: Show timestamp, PromptPay transfer summary, CSV export, and Reopen button
+            return `
+                <div class="animate-fade-in space-y-4">
+                    ${renderActiveTripBanner(wallet)}
+
+                    <div class="bg-emerald-600 text-white rounded-3xl p-5 shadow-lg">
+                        <div class="flex items-center gap-2 mb-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <h3 class="text-base font-bold">ปิดกระเป๋าเรียบร้อยแล้ว</h3>
+                        </div>
+                        <p class="text-xs text-emerald-100">สรุปรายการโอนเงินคืนอัตโนมัติเมื่อ ${wallet.settledAt || ''}</p>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <h4 class="text-xs font-bold text-slate-800 px-1">สรุปรายการโอน PromptPay (Instant Settlement)</h4>
+                        ${(wallet.settlementTransfers || []).map(t => {
+                            const isCollect = t.status === 'collect';
+                            const isEven = t.status === 'even';
+                            return `
+                                <div class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-xs flex items-center justify-between">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-9 h-9 rounded-full ${t.color} text-white text-xs font-bold flex items-center justify-center">
+                                            ${escapeHtml(getInitialChar(t.name))}
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-800">${escapeHtml(t.name)}</p>
+                                            <p class="text-[10px] ${isCollect ? 'text-rose-500 font-medium' : 'text-emerald-600'}">
+                                                ${isCollect ? 'แจ้งเตือนเรียกเก็บเพิ่มผ่าน PromptPay' : (isEven ? 'ยอดลงตัวพอดี (0 ฿)' : 'โอนเงินคืนเข้าบัญชี PromptPay แล้ว')}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-bold ${isCollect ? 'text-rose-600' : 'text-emerald-600'}">
+                                        ${formatSatang(t.amountSatang, true)}
+                                    </span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="space-y-2.5 pt-1">
+                        <button onclick="exportCSVReport()" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-md transition flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                            <span>ดาวน์โหลดรายงานบัญชี (CSV)</span>
+                        </button>
+                        <button onclick="reopenWallet()" class="w-full py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs border border-slate-200 transition">
+                            เปิดกระเป๋าอีกครั้ง
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            renderWalletSwitcher();
+            renderBottomNav();
+
+            const main = document.getElementById('mainContent');
+            if (uiState.activeTab === 'dashboard') {
+                main.innerHTML = renderDashboardView();
+            } else if (uiState.activeTab === 'split') {
+                main.innerHTML = renderSplitView();
+            } else if (uiState.activeTab === 'history') {
+                main.innerHTML = renderHistoryView();
+            } else if (uiState.activeTab === 'settlement') {
+                main.innerHTML = renderSettlementView();
+            }
+        }
+
+        // ==========================================
+        // 10. INITIALIZE APP & CLOUD SYNC
+        // ==========================================
+        render();
+        syncFromSupabase(false);
+        initRealtimeSubscription();
+    </script>
+</body>
+</html>
